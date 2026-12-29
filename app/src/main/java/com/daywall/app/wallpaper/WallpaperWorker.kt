@@ -12,7 +12,14 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.daywall.app.core.ONCE
+import com.daywall.app.core.dueOn
 import com.daywall.app.data.TaskStore
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +34,21 @@ object WallpaperSync {
             WORK_NAME,
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<WallpaperWorker>().build(),
+        )
+    }
+
+    /** Redraws just after the next midnight. That run then schedules the following one. */
+    fun scheduleMidnight(context: Context, today: LocalDate) {
+        val next = today.plusDays(1)
+        val at = next.atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val delay = Duration.between(Instant.now(), at).plusSeconds(5)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            // Named per day, so a run never replaces (and cancels) itself.
+            "midnight-${next.toEpochDay()}",
+            ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<WallpaperWorker>()
+                .setInitialDelay(delay.toMillis().coerceAtLeast(0), TimeUnit.MILLISECONDS)
+                .build(),
         )
     }
 }
@@ -62,7 +84,9 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val height = maxOf(metrics.widthPixels, metrics.heightPixels)
 
         val store = TaskStore.get(applicationContext)
-        val bitmap = WallpaperRenderer.render(store.title.value, store.tasks.value, width, height)
+        val all = store.tasks.value
+        val today = LocalDate.now()
+        val bitmap = WallpaperRenderer.render(store.title.value, all.dueOn(today), today, width, height)
         try {
             manager.setBitmap(
                 bitmap,
@@ -73,6 +97,8 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWor
         } finally {
             bitmap.recycle()
         }
+        store.drawnDay = today.toEpochDay()
+        if (all.any { it.days != ONCE }) WallpaperSync.scheduleMidnight(applicationContext, today)
     }
 
     private companion object {

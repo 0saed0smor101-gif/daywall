@@ -15,11 +15,12 @@ import com.daywall.app.core.LINE_HEIGHT
 import com.daywall.app.core.MAX_LINES
 import com.daywall.app.core.Task
 import com.daywall.app.core.layoutWallpaper
+import java.time.LocalDate
 
 object WallpaperRenderer {
     private val GREEN = Color.rgb(34, 197, 94)
 
-    fun render(heading: String, tasks: List<Task>, width: Int, height: Int): Bitmap {
+    fun render(heading: String, tasks: List<Task>, today: LocalDate, width: Int, height: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.BLACK)
@@ -56,7 +57,7 @@ object WallpaperRenderer {
                 row.boxLeft, row.boxTop, row.boxLeft + box, row.boxTop + box,
                 box * 0.15f, box * 0.15f, stroke,
             )
-            if (row.task.done) {
+            if (row.task.isDone(today)) {
                 stroke.color = GREEN
                 stroke.strokeWidth = box * 0.17f
                 val check = Path().apply {

@@ -42,13 +42,15 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.daywall.app.R
 import com.daywall.app.core.MAX_TITLE
+import com.daywall.app.core.ONCE
 import com.daywall.app.core.Task
 import com.daywall.app.core.add
 import com.daywall.app.core.delete
-import com.daywall.app.core.rename
+import com.daywall.app.core.edit
 import com.daywall.app.core.toggle
 import com.daywall.app.data.TaskStore
 import com.daywall.app.wallpaper.WallpaperSync
+import java.time.LocalDate
 
 private val Green = Color(0xFF22C55E)
 
@@ -56,6 +58,8 @@ private val Green = Color(0xFF22C55E)
 fun TasksScreen(store: TaskStore) {
     val tasks by store.tasks.collectAsState()
     var input by rememberSaveable { mutableStateOf("") }
+    var inputDays by rememberSaveable { mutableStateOf(ONCE) }
+    val today by store.today.collectAsState()
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val heading by store.title.collectAsState()
     var editingHeading by rememberSaveable { mutableStateOf(false) }
@@ -69,8 +73,9 @@ fun TasksScreen(store: TaskStore) {
 
     fun submit() {
         if (input.isBlank()) return
-        store.update { it.add(input) }
+        store.update { it.add(input, inputDays) }
         input = ""
+        inputDays = ONCE
     }
 
     Column(
@@ -103,6 +108,8 @@ fun TasksScreen(store: TaskStore) {
             )
             TextButton(onClick = { submit() }) { Text(stringResource(R.string.add), fontSize = 18.sp) }
         }
+        // Offered once the user starts typing, so the screen stays clean.
+        if (input.isNotBlank()) RepeatPicker(inputDays) { inputDays = it }
         if (failed) {
             Text(
                 stringResource(R.string.wallpaper_error),
@@ -117,7 +124,11 @@ fun TasksScreen(store: TaskStore) {
             items(tasks, key = { it.id }) { task ->
                 TaskRow(
                     task = task,
-                    onToggle = { store.update { it.toggle(task.id) } },
+                    today = today,
+                    onToggle = {
+                        store.refreshDay()
+                        store.update { it.toggle(task.id, store.today.value) }
+                    },
                     onEdit = { editingId = task.id },
                     onDelete = { store.update { it.delete(task.id) } },
                 )
@@ -130,7 +141,7 @@ fun TasksScreen(store: TaskStore) {
             dialogTitle = R.string.edit_heading,
             initial = heading,
             maxLength = MAX_TITLE,
-            onSave = {
+            onSave = { it, _ ->
                 store.setTitle(it)
                 editingHeading = false
             },
@@ -142,8 +153,9 @@ fun TasksScreen(store: TaskStore) {
         EditDialog(
             dialogTitle = R.string.edit_task,
             initial = task.title,
-            onSave = { title ->
-                store.update { it.rename(task.id, title) }
+            days = task.days,
+            onSave = { title, days ->
+                store.update { it.edit(task.id, title, days ?: ONCE) }
                 editingId = null
             },
             onDismiss = { editingId = null },
@@ -152,10 +164,12 @@ fun TasksScreen(store: TaskStore) {
 }
 
 @Composable
-private fun TaskRow(task: Task, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun TaskRow(task: Task, today: LocalDate, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val due = task.isDue(today)
         Checkbox(
-            checked = task.done,
+            checked = task.isDone(today),
+            enabled = due,
             onCheckedChange = { onToggle() },
             colors = CheckboxDefaults.colors(
                 checkedColor = Color.Black,
@@ -163,7 +177,11 @@ private fun TaskRow(task: Task, onToggle: () -> Unit, onEdit: () -> Unit, onDele
                 uncheckedColor = Color.White,
             ),
         )
-        Text(task.title, color = Color.White, fontSize = 22.sp, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            // Dimmed: not scheduled today, so it is not on the wallpaper.
+            Text(task.title, color = if (due) Color.White else Color.Gray, fontSize = 22.sp)
+            if (task.days != ONCE) Text(repeatLabel(task.days), color = Color.Gray, fontSize = 13.sp)
+        }
         IconButton(onClick = onEdit) {
             Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit), tint = Color.Gray)
         }
@@ -177,17 +195,24 @@ private fun TaskRow(task: Task, onToggle: () -> Unit, onEdit: () -> Unit, onDele
 private fun EditDialog(
     dialogTitle: Int,
     initial: String,
-    onSave: (String) -> Unit,
+    onSave: (String, Int?) -> Unit,
     onDismiss: () -> Unit,
     maxLength: Int = Int.MAX_VALUE,
+    days: Int? = null,
 ) {
     var value by rememberSaveable(initial) { mutableStateOf(initial) }
+    var selected by rememberSaveable(days) { mutableStateOf(days) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(dialogTitle)) },
-        text = { OutlinedTextField(value = value, onValueChange = { value = it.take(maxLength) }, singleLine = true) },
+        text = {
+            Column {
+                OutlinedTextField(value = value, onValueChange = { value = it.take(maxLength) }, singleLine = true)
+                selected?.let { current -> RepeatPicker(current) { selected = it } }
+            }
+        },
         confirmButton = {
-            TextButton(onClick = { onSave(value) }, enabled = value.isNotBlank()) {
+            TextButton(onClick = { onSave(value, selected) }, enabled = value.isNotBlank()) {
                 Text(stringResource(R.string.save))
             }
         },

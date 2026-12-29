@@ -2,10 +2,12 @@ package com.daywall.app.data
 
 import android.content.Context
 import com.daywall.app.core.DEFAULT_TITLE
+import com.daywall.app.core.ONCE
 import com.daywall.app.core.Task
 import com.daywall.app.core.TaskCodec
 import com.daywall.app.core.cleanHeading
 import com.daywall.app.wallpaper.WallpaperSync
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -17,6 +19,21 @@ class TaskStore private constructor(private val context: Context) {
 
     private val heading = MutableStateFlow(prefs.getString(TITLE_KEY, null) ?: DEFAULT_TITLE)
     val title: StateFlow<String> = heading
+
+    private val day = MutableStateFlow(LocalDate.now())
+    val today: StateFlow<LocalDate> = day
+
+    /** Epoch day the wallpaper was last drawn for. */
+    var drawnDay: Long
+        get() = prefs.getLong(DRAWN_KEY, -1)
+        set(value) = prefs.edit().putLong(DRAWN_KEY, value).apply()
+
+    /** Called when the app comes to the front: redraws if the midnight update was missed. */
+    fun refreshDay() {
+        day.value = LocalDate.now()
+        val repeats = state.value.any { it.days != ONCE }
+        if (repeats && drawnDay != day.value.toEpochDay()) WallpaperSync.request(context)
+    }
 
     @Synchronized
     fun setTitle(value: String) {
@@ -39,6 +56,7 @@ class TaskStore private constructor(private val context: Context) {
     companion object {
         private const val KEY = "tasks"
         private const val TITLE_KEY = "title"
+        private const val DRAWN_KEY = "drawnDay"
 
         @Volatile
         private var instance: TaskStore? = null

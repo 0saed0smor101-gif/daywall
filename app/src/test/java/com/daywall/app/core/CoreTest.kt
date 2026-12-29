@@ -1,12 +1,16 @@
 package com.daywall.app.core
 
+import java.time.DayOfWeek
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoreTest {
+    private val sat = LocalDate.of(2027, 1, 2)
     private val oneLine = LineCounter { _, _, _ -> 1 }
-    private fun many(n: Int) = (1..n).map { Task(it.toLong(), "مهمة $it", it % 2 == 0) }
+    private fun many(n: Int) = (1..n).map { Task(it.toLong(), "مهمة $it", ONCE, if (it % 2 == 0) sat.toEpochDay() else null) }
 
     @Test fun addTrimsAndIgnoresBlank() {
         val list = emptyList<Task>().add("  قراءة \n كتاب ").add("   ")
@@ -15,14 +19,29 @@ class CoreTest {
 
     @Test fun toggleTwiceRestores() {
         val list = many(2)
-        assertTrue(list.toggle(1)[0].done)
-        assertEquals(list, list.toggle(1).toggle(1))
+        assertTrue(list.toggle(1, sat)[0].isDone(sat))
+        assertEquals(list, list.toggle(1, sat).toggle(1, sat))
     }
 
-    @Test fun renameKeepsStateAndRejectsBlank() {
+    @Test fun oneOffStaysDoneButRepeatingReopens() {
+        val list = emptyList<Task>().add("a").add("b", EVERY_DAY).toggle(1, sat).toggle(2, sat)
+        val tomorrow = sat.plusDays(1)
+        assertTrue(list[0].isDone(tomorrow))
+        assertTrue(list[1].isDone(sat))
+        assertFalse(list[1].isDone(tomorrow))
+    }
+
+    @Test fun repeatingShowsOnlyOnItsDays() {
+        val list = emptyList<Task>().add("a", dayBit(DayOfWeek.SATURDAY)).add("b")
+        assertEquals(2, list.dueOn(sat).size)
+        assertEquals(listOf("b"), list.dueOn(sat.plusDays(1)).map { it.title })
+        assertEquals(2, list.dueOn(sat.plusDays(7)).size)
+    }
+
+    @Test fun editKeepsStateAndRejectsBlank() {
         val list = many(2)
-        assertEquals(Task(2, "جديد", true), list.rename(2, "جديد")[1])
-        assertEquals(list, list.rename(2, " "))
+        assertEquals(list[1].copy(title = "جديد", days = EVERY_DAY), list.edit(2, "جديد", EVERY_DAY)[1])
+        assertEquals(list, list.edit(2, " ", ONCE))
     }
 
     @Test fun deleteThenAddKeepsIdsUnique() {
@@ -37,7 +56,7 @@ class CoreTest {
     }
 
     @Test fun codecRoundTrip() {
-        val list = many(3) + Task(9, "Buy milk | \\ 🥛", true)
+        val list = many(3) + Task(9, "Buy milk | \\ 🥛", EVERY_DAY, 20000L)
         assertEquals(list, TaskCodec.decode(TaskCodec.encode(list)))
         assertEquals(emptyList<Task>(), TaskCodec.decode(""))
         assertEquals(emptyList<Task>(), TaskCodec.decode("garbage"))

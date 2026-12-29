@@ -15,6 +15,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.daywall.app.data.TaskStore
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        TaskStore.get(this).refreshDay()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(AndroidColor.BLACK)
