@@ -12,6 +12,7 @@ import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
 import com.daywall.app.core.LINE_HEIGHT
+import com.daywall.app.core.LineCounter
 import com.daywall.app.core.MAX_LINES
 import com.daywall.app.core.Task
 import com.daywall.app.core.layoutWallpaper
@@ -20,14 +21,13 @@ import java.time.LocalDate
 object WallpaperRenderer {
     private val GREEN = Color.rgb(34, 197, 94)
 
-    fun render(heading: String, tasks: List<Task>, today: LocalDate, width: Int, height: Int): Bitmap {
+    fun render(heading: String, tasks: List<Task>, today: LocalDate, width: Int, height: Int, home: Boolean): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.BLACK)
 
-        val layout = layoutWallpaper(tasks, width, height) { text, size, w ->
-            textLayout(text, size, w).lineCount
-        }
+        val counter = LineCounter { text, size, w -> textLayout(text, size, w).lineCount }
+        val layout = layoutWallpaper(tasks, width, height, home, counter)
 
         val title = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE

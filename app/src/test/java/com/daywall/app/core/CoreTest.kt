@@ -63,7 +63,7 @@ class CoreTest {
     }
 
     @Test fun shortListFitsAtFullSize() {
-        val layout = layoutWallpaper(many(4), 1080, 2400, oneLine)
+        val layout = layoutWallpaper(many(4), 1080, 2400, lines = oneLine)
         assertEquals(4, layout.rows.size)
         assertEquals(0, layout.hidden)
         assertEquals(1080 * 0.058f, layout.textSize, 0.01f)
@@ -78,5 +78,22 @@ class CoreTest {
                 if (l.hidden > 0) assertTrue(l.moreTop + l.textSize * LINE_HEIGHT <= h * 0.86f)
             }
         }
+    }
+
+    @Test fun homeListRisesAfterFiveTasks() {
+        fun top(n: Int) = layoutWallpaper(many(n), 1080, 2340, home = true, lines = oneLine).titleBaseline
+        assertEquals(top(1), top(5), 0.01f)
+        assertTrue(top(6) < top(5))
+        assertTrue(top(7) < top(6))
+        assertEquals(2340 * 0.14f, top(30), 0.01f)
+    }
+
+    @Test fun homeListStaysAboveSearchBarAndLockStaysBelowClock() {
+        for (n in 0..40) {
+            val home = layoutWallpaper(many(n), 1080, 2340, home = true, lines = oneLine)
+            home.rows.forEach { assertTrue(it.textTop + it.height <= 2340 * HOME_BOTTOM) }
+            assertEquals(2340 * 0.29f, layoutWallpaper(many(n), 1080, 2340, lines = oneLine).titleBaseline, 0.01f)
+        }
+        assertEquals(0, layoutWallpaper(many(13), 1080, 2340, home = true, lines = oneLine).hidden)
     }
 }

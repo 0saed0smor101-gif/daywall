@@ -86,16 +86,18 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val store = TaskStore.get(applicationContext)
         val all = store.tasks.value
         val today = LocalDate.now()
-        val bitmap = WallpaperRenderer.render(store.title.value, all.dueOn(today), today, width, height)
-        try {
-            manager.setBitmap(
-                bitmap,
-                Rect(0, 0, width, height),
-                true,
-                WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK,
+        val due = all.dueOn(today)
+        // The two screens differ: only the home screen list moves up as it grows.
+        for (flag in listOf(WallpaperManager.FLAG_SYSTEM, WallpaperManager.FLAG_LOCK)) {
+            val bitmap = WallpaperRenderer.render(
+                store.title.value, due, today, width, height,
+                home = flag == WallpaperManager.FLAG_SYSTEM,
             )
-        } finally {
-            bitmap.recycle()
+            try {
+                manager.setBitmap(bitmap, Rect(0, 0, width, height), true, flag)
+            } finally {
+                bitmap.recycle()
+            }
         }
         store.drawnDay = today.toEpochDay()
         if (all.any { it.days != ONCE }) WallpaperSync.scheduleMidnight(applicationContext, today)

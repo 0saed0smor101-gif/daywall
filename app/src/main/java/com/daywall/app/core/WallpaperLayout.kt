@@ -7,6 +7,9 @@ fun interface LineCounter {
 
 const val MAX_LINES = 2
 const val LINE_HEIGHT = 1.45f
+const val RAISE_AFTER = 5
+const val HOME_BOTTOM = 0.78f
+const val LOCK_BOTTOM = 0.86f
 
 data class Row(
     val task: Task,
@@ -29,28 +32,42 @@ data class Layout(
 )
 
 /**
- * Places the title and tasks. The top of the screen is left free for the lock-screen clock
- * and the bottom for the dock. Text shrinks as the list grows; past the minimum size the
+ * Places the title and tasks. The lock screen leaves the top free for the clock. The home screen
+ * lifts the list for each task past [RAISE_AFTER] and ends above the search bar. Text shrinks as the list grows; past the minimum size the
  * remaining tasks are reported in [Layout.hidden].
  */
-fun layoutWallpaper(tasks: List<Task>, width: Int, height: Int, lines: LineCounter): Layout {
+fun layoutWallpaper(
+    tasks: List<Task>,
+    width: Int,
+    height: Int,
+    home: Boolean = false,
+    lines: LineCounter,
+): Layout {
+    val raised = if (home) (tasks.size - RAISE_AFTER).coerceAtLeast(0) * 0.03f else 0f
+    val top = height * (0.29f - raised).coerceAtLeast(0.14f)
+    val bottom = height * if (home) HOME_BOTTOM else LOCK_BOTTOM
     val scales = listOf(1f, 0.9f, 0.8f, 0.72f, 0.65f)
     for (scale in scales) {
-        val layout = place(tasks, width, height, lines, scale)
+        val layout = place(tasks, width, lines, scale, top, bottom)
         if (layout.hidden == 0 || scale == scales.last()) return layout
     }
     error("unreachable")
 }
 
-private fun place(tasks: List<Task>, width: Int, height: Int, lines: LineCounter, scale: Float): Layout {
+private fun place(
+    tasks: List<Task>,
+    width: Int,
+    lines: LineCounter,
+    scale: Float,
+    titleBaseline: Float,
+    bottom: Float,
+): Layout {
     val margin = width * 0.08f
     val titleSize = width * 0.068f
     val textSize = width * 0.058f * scale
     val boxSize = textSize * 1.05f
     val spacing = textSize * 0.6f
     val lineHeight = textSize * LINE_HEIGHT
-    val titleBaseline = height * 0.29f
-    val bottom = height * 0.86f
 
     // RTL: checkbox on the right, text to its left.
     val boxLeft = width - margin - boxSize
