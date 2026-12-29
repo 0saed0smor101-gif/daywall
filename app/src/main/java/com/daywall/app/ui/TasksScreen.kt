@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.daywall.app.R
+import com.daywall.app.core.MAX_TITLE
 import com.daywall.app.core.Task
 import com.daywall.app.core.add
 import com.daywall.app.core.delete
@@ -56,6 +57,8 @@ fun TasksScreen(store: TaskStore) {
     val tasks by store.tasks.collectAsState()
     var input by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val heading by store.title.collectAsState()
+    var editingHeading by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     val workFlow = remember {
@@ -75,12 +78,19 @@ fun TasksScreen(store: TaskStore) {
             .padding(horizontal = 20.dp),
     ) {
         Text(
-            "DAYWALL",
+            stringResource(R.string.app_name),
             color = Color.White,
             fontSize = 30.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(vertical = 20.dp),
+            modifier = Modifier.padding(top = 20.dp),
         )
+        Row(
+            Modifier.fillMaxWidth().clickable { editingHeading = true }.padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(heading, color = Color.Gray, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_heading), tint = Color.Gray)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = input,
@@ -115,9 +125,23 @@ fun TasksScreen(store: TaskStore) {
         }
     }
 
+    if (editingHeading) {
+        EditDialog(
+            dialogTitle = R.string.edit_heading,
+            initial = heading,
+            maxLength = MAX_TITLE,
+            onSave = {
+                store.setTitle(it)
+                editingHeading = false
+            },
+            onDismiss = { editingHeading = false },
+        )
+    }
+
     tasks.firstOrNull { it.id == editingId }?.let { task ->
         EditDialog(
-            task = task,
+            dialogTitle = R.string.edit_task,
+            initial = task.title,
             onSave = { title ->
                 store.update { it.rename(task.id, title) }
                 editingId = null
@@ -150,14 +174,20 @@ private fun TaskRow(task: Task, onToggle: () -> Unit, onEdit: () -> Unit, onDele
 }
 
 @Composable
-private fun EditDialog(task: Task, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var title by rememberSaveable(task.id) { mutableStateOf(task.title) }
+private fun EditDialog(
+    dialogTitle: Int,
+    initial: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+    maxLength: Int = Int.MAX_VALUE,
+) {
+    var value by rememberSaveable(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.edit_task)) },
-        text = { OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true) },
+        title = { Text(stringResource(dialogTitle)) },
+        text = { OutlinedTextField(value = value, onValueChange = { value = it.take(maxLength) }, singleLine = true) },
         confirmButton = {
-            TextButton(onClick = { onSave(title) }, enabled = title.isNotBlank()) {
+            TextButton(onClick = { onSave(value) }, enabled = value.isNotBlank()) {
                 Text(stringResource(R.string.save))
             }
         },

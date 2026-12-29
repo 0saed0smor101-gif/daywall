@@ -30,6 +30,12 @@ class CoreTest {
         assertEquals(listOf(1L, 3L, 4L), list.map { it.id })
     }
 
+    @Test fun headingIsCleanedAndNeverBlank() {
+        assertEquals("مهام اليوم", cleanHeading("  مهام \n اليوم "))
+        assertEquals(DEFAULT_TITLE, cleanHeading("   "))
+        assertTrue(cleanHeading("a".repeat(100)).length == MAX_TITLE)
+    }
+
     @Test fun codecRoundTrip() {
         val list = many(3) + Task(9, "Buy milk | \\ 🥛", true)
         assertEquals(list, TaskCodec.decode(TaskCodec.encode(list)))

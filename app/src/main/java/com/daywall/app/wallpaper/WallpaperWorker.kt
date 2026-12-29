@@ -61,8 +61,8 @@ class WallpaperWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val width = minOf(metrics.widthPixels, metrics.heightPixels)
         val height = maxOf(metrics.widthPixels, metrics.heightPixels)
 
-        val tasks = TaskStore.get(applicationContext).tasks.value
-        val bitmap = WallpaperRenderer.render(tasks, width, height)
+        val store = TaskStore.get(applicationContext)
+        val bitmap = WallpaperRenderer.render(store.title.value, store.tasks.value, width, height)
         try {
             manager.setBitmap(
                 bitmap,

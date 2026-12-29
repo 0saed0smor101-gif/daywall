@@ -20,6 +20,12 @@ fun List<Task>.toggle(id: Long): List<Task> = map { if (it.id == id) it.copy(don
 
 fun List<Task>.delete(id: Long): List<Task> = filterNot { it.id == id }
 
+const val DEFAULT_TITLE = "MY DAILY TASKS"
+const val MAX_TITLE = 30
+
+/** The wallpaper heading; a blank entry brings back the default. */
+fun cleanHeading(title: String): String = clean(title).take(MAX_TITLE).trim().ifEmpty { DEFAULT_TITLE }
+
 /** One task per line: id, done flag, title. Titles never contain newlines (see [clean]). */
 object TaskCodec {
     fun encode(tasks: List<Task>): String =

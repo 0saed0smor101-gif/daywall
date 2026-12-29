@@ -19,7 +19,7 @@ import com.daywall.app.core.layoutWallpaper
 object WallpaperRenderer {
     private val GREEN = Color.rgb(34, 197, 94)
 
-    fun render(tasks: List<Task>, width: Int, height: Int): Bitmap {
+    fun render(heading: String, tasks: List<Task>, width: Int, height: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.BLACK)
@@ -33,9 +33,15 @@ object WallpaperRenderer {
             textSize = layout.titleSize
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             textAlign = Paint.Align.CENTER
-            letterSpacing = 0.08f
         }
-        canvas.drawText("MY DAILY TASKS", width / 2f, layout.titleBaseline, title)
+        // Letter spacing would break the joins between Arabic letters.
+        val rtl = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(heading, 0, heading.length)
+        title.letterSpacing = if (rtl) 0f else 0.08f
+        // A long heading shrinks to stay inside the side margins.
+        val maxWidth = width * 0.84f
+        val measured = title.measureText(heading)
+        if (measured > maxWidth) title.textSize *= maxWidth / measured
+        canvas.drawText(heading, width / 2f, layout.titleBaseline, title)
 
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
