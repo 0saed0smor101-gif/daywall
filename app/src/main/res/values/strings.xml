@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">DAYWALL</string>
+    <string name="new_task_hint">مهمة جديدة</string>
+    <string name="add">إضافة</string>
+    <string name="empty">لا توجد مهام</string>
+    <string name="edit">تعديل</string>
+    <string name="delete">حذف</string>
+    <string name="edit_task">تعديل المهمة</string>
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="wallpaper_error">تعذّر تحديث الخلفية. اضغط للمحاولة مرة أخرى.</string>
+</resources>
