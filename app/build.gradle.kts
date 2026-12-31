@@ -9,11 +9,26 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.daywall.app"
+        applicationId = "com.hemma.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
+    }
+    // The key comes from repository secrets and is never committed.
+    val keyFile = System.getenv("SIGNING_STORE_FILE")
+    if (keyFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keyFile)
+                storePassword = System.getenv("SIGNING_PASSWORD")
+                keyAlias = "hemma"
+                keyPassword = System.getenv("SIGNING_PASSWORD")
+            }
+        }
+        buildTypes {
+            getByName("release") { signingConfig = signingConfigs.getByName("release") }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {

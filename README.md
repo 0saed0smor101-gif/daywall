@@ -4,6 +4,12 @@
 
 **تنبيه:** أول تعديل على المهام يستبدل خلفيتك الحالية، فاحفظ صورتها إن كانت تهمك.
 
+## التنزيل
+
+[تنزيل Hemma.apk](https://github.com/0saed0smor101-gif/daywall/releases/latest/download/Hemma.apk)
+
+لنشر تحديث: ارفع `versionCode` و `versionName` في `app/build.gradle.kts`. يتطلب النشر السرّين `KEYSTORE_BASE64` و `KEYSTORE_PASSWORD`.
+
 ## بناء ملف APK
 
 ### على GitHub (بدون حاسوب قوي)
